@@ -146,7 +146,7 @@ final class ShareCoordinator: ObservableObject {
         let age = Date().timeIntervalSince(buf.bufferedAt)
         guard age < Self.bufferTTL else {
             shareLog.info("[Share] consumeBuffer: expired (age=\(String(format: "%.1f", age))s > \(Self.bufferTTL)s), discarding")
-            SharedContainerStore.cleanSharedFiles()
+            SharedContainerStore.cleanSharedFiles(allowPrivateFallback: true)
             // [T-share-buffer-merge] Never drop a share silently: the user
             // explicitly shared content into Minis — tell them it didn't make
             // it instead of letting the screenshot vanish into thin air.
@@ -171,7 +171,7 @@ final class ShareCoordinator: ObservableObject {
         if age >= Self.bufferTTL {
             shareLog.info("[Share] clearBufferIfStale: expired (age=\(String(format: "%.1f", age))s > \(Self.bufferTTL)s), discarding")
             pendingShareBuffer = nil
-            SharedContainerStore.cleanSharedFiles()
+            SharedContainerStore.cleanSharedFiles(allowPrivateFallback: true)
         }
     }
 
@@ -180,15 +180,15 @@ final class ShareCoordinator: ObservableObject {
     /// Check for stale pending shares on app launch (e.g. if the extension wrote one but the URL didn't fire).
     func checkForPendingShare() {
         shareLog.info("[Share] checkForPendingShare called")
-        if let pending = SharedContainerStore.loadPendingShare() {
+        if let pending = SharedContainerStore.loadPendingShare(allowPrivateFallback: true) {
             let age = Date().timeIntervalSince(pending.timestamp)
             shareLog.info("[Share] Found pending share: \(pending.items.count) items, age=\(String(format: "%.1f", age))s")
             if age < 300 {
                 Task { @MainActor in raisePendingShare() }
             } else {
                 shareLog.info("[Share] Pending share too old (\(String(format: "%.0f", age))s), discarding")
-                SharedContainerStore.clearPendingShare()
-                SharedContainerStore.cleanSharedFiles()
+                SharedContainerStore.clearPendingShare(allowPrivateFallback: true)
+                SharedContainerStore.cleanSharedFiles(allowPrivateFallback: true)
             }
         } else {
             shareLog.info("[Share] No pending share found")

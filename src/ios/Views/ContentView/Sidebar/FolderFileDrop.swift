@@ -331,7 +331,7 @@ enum FolderFileImport {
 
     /// Copies a local file in (security-scoped when it is one).
     static func copyFile(_ url: URL, index: Int) -> String? {
-        guard let dir = SharedContainerStore.sharedFileDirectory else {
+        guard let dir = SharedContainerStore.appTransferDirectory else {
             logger.error("[FolderDrop] provider[\(index)] no shared container")
             return nil
         }
@@ -349,7 +349,7 @@ enum FolderFileImport {
     }
 
     private static func storeImage(_ image: UIImage, index: Int) -> String? {
-        guard let dir = SharedContainerStore.sharedFileDirectory, let jpeg = image.jpegData(compressionQuality: 0.85) else {
+        guard let dir = SharedContainerStore.appTransferDirectory, let jpeg = image.jpegData(compressionQuality: 0.85) else {
             logger.error("[FolderDrop] provider[\(index)] image not stored (no container or JPEG)")
             return nil
         }

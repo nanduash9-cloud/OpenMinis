@@ -24,7 +24,7 @@ enum ExternalFileImporter {
     @discardableResult
     static func ingest(_ url: URL, into coordinator: ShareCoordinator) -> Bool {
         guard url.isFileURL else { return false }
-        guard let dir = SharedContainerStore.sharedFileDirectory else {
+        guard let dir = SharedContainerStore.appTransferDirectory else {
             importLog.error("[Share] ingest: sharedFileDirectory is nil — cannot stage \(url.lastPathComponent)")
             return false
         }
@@ -63,7 +63,7 @@ enum ExternalFileImporter {
             items: [PendingShare.Item(kind: .attachment, value: stagedName)],
             timestamp: Date()
         )
-        SharedContainerStore.savePendingShare(share)
+        SharedContainerStore.savePendingShare(share, allowPrivateFallback: true)
         importLog.info("[Share] ingest: staged \(url.lastPathComponent) as \(stagedName) and raising pending share")
         Task { @MainActor in coordinator.raisePendingShare() }
         return true

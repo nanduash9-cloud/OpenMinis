@@ -96,7 +96,7 @@ extension AIChatView {
                     vm.inputText += text
                 }
             case .attachment:
-                guard let dir = SharedContainerStore.sharedFileDirectory else {
+                guard let dir = SharedContainerStore.appTransferDirectory else {
                     minisLogger.error("[Share] item[\(i)] sharedFileDirectory is nil!")
                     continue
                 }
@@ -125,7 +125,7 @@ extension AIChatView {
         }
 
         // Clean up shared files after ingestion
-        SharedContainerStore.cleanSharedFiles()
+        SharedContainerStore.cleanSharedFiles(allowPrivateFallback: true)
 
         minisLogger.info("[Share] Injection complete. inputText='\(String(self.vm.inputText.prefix(100)))' attachments=\(self.vm.attachments.count)")
 

@@ -33,7 +33,7 @@ extension ContentView {
         // its own checkpoints.
         QuickActionWorkflow.shared.resetIfStale(olderThan: 10, reason: "incoming share takeover")
 
-        guard let pending = SharedContainerStore.loadPendingShare() else {
+        guard let pending = SharedContainerStore.loadPendingShare(allowPrivateFallback: true) else {
             // [T-share-double-raise] Reaching here with a buffer already staged
             // is the DUPLICATE pass, not a failure: the record was consumed and
             // cleared microseconds ago by the first pass. Say so explicitly —
@@ -53,7 +53,7 @@ extension ContentView {
             shareLog.info("[Share]   item[\(i)] kind=\(item.kind.rawValue) value=\(String(item.value.prefix(100)))")
         }
 
-        SharedContainerStore.clearPendingShare()
+        SharedContainerStore.clearPendingShare(allowPrivateFallback: true)
         shareCoordinator.hasPendingShare = false
         shareCoordinator.storeBuffer(pending)
         // Navigation is NOT touched here. The normal launch screen logic runs independently.

@@ -200,7 +200,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
             return Progress()
         }
         if identifier == .rootContainer {
-            completionHandler(FileProviderItem(url: root, parentIdentifier: .rootContainer, isRoot: true), nil)
+            completionHandler(FileProviderItem(url: root, providerRoot: root, parentIdentifier: .rootContainer, isRoot: true), nil)
             return Progress()
         }
         if identifier == .trashContainer {
@@ -216,7 +216,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
         let parentID = parentPath.isEmpty
             ? NSFileProviderItemIdentifier.rootContainer
             : NSFileProviderItemIdentifier(parentPath)
-        completionHandler(FileProviderItem(url: url, parentIdentifier: parentID), nil)
+        completionHandler(FileProviderItem(url: url, providerRoot: root, parentIdentifier: parentID), nil)
         return Progress()
     }
 
@@ -258,7 +258,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
         let parentID = parentPath.isEmpty
             ? NSFileProviderItemIdentifier.rootContainer
             : NSFileProviderItemIdentifier(parentPath)
-        let item = FileProviderItem(url: url, parentIdentifier: parentID)
+        let item = FileProviderItem(url: url, providerRoot: root, parentIdentifier: parentID)
 
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         do {
@@ -312,7 +312,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
                 }
                 try FileManager.default.copyItem(at: sourceURL, to: destURL)
             }
-            let item = FileProviderItem(url: destURL, parentIdentifier: itemTemplate.parentItemIdentifier)
+            let item = FileProviderItem(url: destURL, providerRoot: root, parentIdentifier: itemTemplate.parentItemIdentifier)
             completionHandler(item, [], false, nil)
             signalParent(itemTemplate.parentItemIdentifier)
         } catch {
@@ -389,7 +389,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
                 try FileManager.default.copyItem(at: newContents, to: destURL)
             }
 
-            let resultItem = FileProviderItem(url: destURL, parentIdentifier: item.parentItemIdentifier)
+            let resultItem = FileProviderItem(url: destURL, providerRoot: root, parentIdentifier: item.parentItemIdentifier)
             completionHandler(resultItem, [], false, nil)
             signalParent(item.parentItemIdentifier)
         } catch {

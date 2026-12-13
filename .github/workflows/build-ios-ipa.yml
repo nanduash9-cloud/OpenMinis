@@ -78,9 +78,30 @@ jobs:
           ditto "$RUNNER_TEMP/minis-build/Build/Products/Release-iphoneos/Minis.app" Payload/Minis.app
           ditto -c -k --keepParent Payload Minis.ipa
           shasum -a 256 Minis.ipa > Minis.ipa.sha256
+      - name: Verify packaged device IPA
+        run: |
+          shasum -a 256 -c Minis.ipa.sha256
+          python3 - <<'PYVERIFY'
+          import plistlib, zipfile
+          with zipfile.ZipFile("Minis.ipa") as ipa:
+              assert ipa.testzip() is None
+              app = "Payload/Minis.app/"
+              extensions = {"com.openminis.app.FileProvider", "com.openminis.app.AgentWidget", "com.openminis.app.ShareExtension"}
+              plists = [n for n in ipa.namelist()
+                        if n.startswith(app + "PlugIns/") and n.endswith(".appex/Info.plist")]
+              assert len(plists) == 3, plists
+              assert {plistlib.loads(ipa.read(n))["CFBundleIdentifier"] for n in plists} == extensions
+              main = app + "Info.plist"
+              assert plistlib.loads(ipa.read(main))["CFBundleIdentifier"] == "com.openminis.app"
+              for n in [main, *plists]:
+                  entry = plistlib.loads(ipa.read(n))["CFBundleExecutable"]
+                  binary = ipa.read(n.rsplit("/", 1)[0] + "/" + entry)
+                  assert binary[:8] == bytes.fromhex("cffaedfe0c000001"), (entry, binary[:8].hex())
+              print("ZIP integrity, exact main/extension IDs, and all four ARM64 executables verified.")
+          PYVERIFY
       - uses: actions/upload-artifact@v4
         with:
-          name: Minis-Build-005-unsigned-ipa
+          name: Minis-Build-006-unsigned-ipa
           path: |
             Minis.ipa
             Minis.ipa.sha256

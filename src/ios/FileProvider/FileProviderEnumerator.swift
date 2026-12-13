@@ -160,7 +160,7 @@ final class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
         }
 
         return contents.map { url in
-            FileProviderItem(url: url, parentIdentifier: containerItemIdentifier)
+            FileProviderItem(url: url, providerRoot: providerRoot, parentIdentifier: containerItemIdentifier)
         }
     }
 
@@ -196,7 +196,7 @@ final class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
         let root = rootURL.path
         var items: [FileProviderItem] = []
         for url in contents {
-            let item = FileProviderItem(url: url, parentIdentifier: parentIdentifier)
+            let item = FileProviderItem(url: url, providerRoot: providerRoot, parentIdentifier: parentIdentifier)
             items.append(item)
 
             var isDir: ObjCBool = false

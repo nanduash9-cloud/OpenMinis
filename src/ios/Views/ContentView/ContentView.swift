@@ -1428,7 +1428,7 @@ struct ContentView: View {
         }
         .onChange(of: shareCoordinator.hasPendingShare) { hasPending in
             if hasPending {
-                let hadRecord = SharedContainerStore.loadPendingShare() != nil
+                let hadRecord = SharedContainerStore.loadPendingShare(allowPrivateFallback: true) != nil
                 processPendingShare()
                 // [T-share-double-raise] Only navigate when this raise actually
                 // carried content. A duplicate raise finds the record already

@@ -247,20 +247,26 @@ struct MountDetailView: View {
 
     private var visibilitySection: some View {
         Section {
-            Toggle(isOn: $visibleInFiles) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Show in Files app")
-                    Text(visibleInFiles
-                         ? AppLocalized("This folder appears in Files → On My iPhone → Minis.")
-                         : AppLocalized("This folder is hidden from the iOS Files app."))
+            if AppDirectories.appGroupContainer(SharedContainerStore.appGroupID) == nil {
+                Text("Files integration requires App Group access. You can still browse this folder inside Minis.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Toggle(isOn: $visibleInFiles) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Show in Files app")
+                        Text(visibleInFiles
+                             ? AppLocalized("This folder appears in Files → On My iPhone → Minis.")
+                             : AppLocalized("This folder is hidden from the iOS Files app."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if context.isReadOnlyFromFiles {
+                    Text("Read-only from the Files app. The app itself can always read and write.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-            }
-            if context.isReadOnlyFromFiles {
-                Text("Read-only from the Files app. The app itself can always read and write.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         } header: {
             Text("Files app")

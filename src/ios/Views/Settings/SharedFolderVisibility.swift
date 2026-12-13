@@ -29,7 +29,9 @@ enum SharedFolderVisibility {
     private static var store: UserDefaults {
         // Prefer the App Group suite so the FileProvider extension sees the
         // same values; fall back to standard if unavailable.
-        UserDefaults(suiteName: appGroupID) ?? .standard
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) != nil
+        else { return .standard }
+        return UserDefaults(suiteName: appGroupID) ?? .standard
     }
 
     /// Whether the given folder name (e.g. "shared") is currently visible in Files.
