@@ -28,6 +28,13 @@ class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        guard SharedContainerStore.sharedFileDirectory != nil else {
+            finished = true
+            extensionContext?.cancelRequest(withError: NSError(
+                domain: "com.openminis.app.ShareExtension", code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "Share to Minis requires App Group access."]))
+            return
+        }
         NSLog("[ShareExt] viewDidLoad — starting processing")
 
         Task { @MainActor in
