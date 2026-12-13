@@ -17,9 +17,13 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           uname -m
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
       - name: Install dependencies
         run: |
-          brew install ninja llvm lld libarchive pkg-config meson go
+          brew install ninja llvm lld libarchive pkg-config meson
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
           export PATH="$(brew --prefix lld)/bin:$PATH"
           command -v ld.lld
@@ -30,7 +34,12 @@ jobs:
           xcrun -sdk iphoneos metal --version
           go version
       - name: Build native libraries
+        env:
+          GOTOOLCHAIN: local
+          GOEXPERIMENT: ''
         run: |
+          go version
+          test "$(go env GOVERSION)" = go1.25.5
           cp src/ios/Configs/ProviderCustomization.xcconfig.example src/ios/Configs/ProviderCustomization.xcconfig
           ./deps/build_lame.sh
           ./deps/build_ffmpeg.sh
