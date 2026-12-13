@@ -12,13 +12,18 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
     private static let log = OSLog(subsystem: "com.openminis.app.FileProvider", category: "Extension")
 
     /// Root directory for all FileProvider-visible files in the App Group container.
-    static var providerRoot: URL {
-        let container = FileManager.default.containerURL(
+    static var providerRoot: URL? {
+        guard let container = FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: "group.com.openminis.app"
-        )!
+        ) else { return nil }
         let url = container.appendingPathComponent("MinisFileProvider", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    private static var sharedContainerUnavailable: NSError {
+        NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError,
+                userInfo: [NSLocalizedDescriptionKey: "Minis Files requires App Group access."])
     }
 
     /// The three top-level subdirectories exposed via the FileProvider.
@@ -28,7 +33,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
         self.domain = domain
         super.init()
         let fm = FileManager.default
-        let root = Self.providerRoot
+        guard let root = Self.providerRoot else { return }
         for sub in Self.topLevelSubdirs {
             try? fm.createDirectory(at: root.appendingPathComponent(sub, isDirectory: true),
                                     withIntermediateDirectories: true)
@@ -190,15 +195,19 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
     func item(for identifier: NSFileProviderItemIdentifier, request: NSFileProviderRequest,
               completionHandler: @escaping (NSFileProviderItem?, Error?) -> Void) -> Progress {
         os_log("item(for: %{public}@)", log: Self.log, type: .debug, identifier.rawValue)
+        guard let root = Self.providerRoot else {
+            completionHandler(nil, Self.sharedContainerUnavailable)
+            return Progress()
+        }
         if identifier == .rootContainer {
-            completionHandler(FileProviderItem(url: Self.providerRoot, parentIdentifier: .rootContainer, isRoot: true), nil)
+            completionHandler(FileProviderItem(url: root, parentIdentifier: .rootContainer, isRoot: true), nil)
             return Progress()
         }
         if identifier == .trashContainer {
             completionHandler(nil, NSFileProviderError(.noSuchItem))
             return Progress()
         }
-        let url = Self.providerRoot.appendingPathComponent(identifier.rawValue)
+        let url = root.appendingPathComponent(identifier.rawValue)
         guard FileManager.default.fileExists(atPath: url.path) else {
             completionHandler(nil, NSFileProviderError(.noSuchItem))
             return Progress()
@@ -215,17 +224,18 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
 
     func enumerator(for containerItemIdentifier: NSFileProviderItemIdentifier,
                     request: NSFileProviderRequest) throws -> NSFileProviderEnumerator {
+        guard let root = Self.providerRoot else { throw Self.sharedContainerUnavailable }
         os_log("enumerator(for: %{public}@)", log: Self.log, type: .info, containerItemIdentifier.rawValue)
 
         switch containerItemIdentifier {
         case .rootContainer:
-            return FileProviderEnumerator(containerItemIdentifier: .rootContainer)
+            return FileProviderEnumerator(providerRoot: root, containerItemIdentifier: .rootContainer)
         case .workingSet:
-            return FileProviderEnumerator(containerItemIdentifier: .rootContainer, recursive: true)
+            return FileProviderEnumerator(providerRoot: root, containerItemIdentifier: .rootContainer, recursive: true)
         case .trashContainer:
-            return FileProviderEnumerator(containerItemIdentifier: .trashContainer)
+            return FileProviderEnumerator(providerRoot: root, containerItemIdentifier: .trashContainer)
         default:
-            return FileProviderEnumerator(containerItemIdentifier: containerItemIdentifier)
+            return FileProviderEnumerator(providerRoot: root, containerItemIdentifier: containerItemIdentifier)
         }
     }
 
@@ -235,7 +245,11 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
                        version requestedVersion: NSFileProviderItemVersion?,
                        request: NSFileProviderRequest,
                        completionHandler: @escaping (URL?, NSFileProviderItem?, Error?) -> Void) -> Progress {
-        let url = Self.providerRoot.appendingPathComponent(itemIdentifier.rawValue)
+        guard let root = Self.providerRoot else {
+            completionHandler(nil, nil, Self.sharedContainerUnavailable)
+            return Progress()
+        }
+        let url = root.appendingPathComponent(itemIdentifier.rawValue)
         guard FileManager.default.fileExists(atPath: url.path) else {
             completionHandler(nil, nil, NSFileProviderError(.noSuchItem))
             return Progress()
@@ -282,7 +296,11 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
             return Progress()
         }
 
-        let parentURL = Self.providerRoot.appendingPathComponent(itemTemplate.parentItemIdentifier.rawValue)
+        guard let root = Self.providerRoot else {
+            completionHandler(nil, [], false, Self.sharedContainerUnavailable)
+            return Progress()
+        }
+        let parentURL = root.appendingPathComponent(itemTemplate.parentItemIdentifier.rawValue)
         let destURL = parentURL.appendingPathComponent(itemTemplate.filename)
 
         do {
@@ -343,16 +361,20 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
             return Progress()
         }
 
-        let srcURL = Self.providerRoot.appendingPathComponent(item.itemIdentifier.rawValue)
+        guard let root = Self.providerRoot else {
+            completionHandler(nil, [], false, Self.sharedContainerUnavailable)
+            return Progress()
+        }
+        let srcURL = root.appendingPathComponent(item.itemIdentifier.rawValue)
 
         do {
             var destURL = srcURL
             if changedFields.contains(.filename) || changedFields.contains(.parentItemIdentifier) {
                 let parentURL: URL
                 if item.parentItemIdentifier == .rootContainer {
-                    parentURL = Self.providerRoot
+                    parentURL = root
                 } else {
-                    parentURL = Self.providerRoot.appendingPathComponent(item.parentItemIdentifier.rawValue)
+                    parentURL = root.appendingPathComponent(item.parentItemIdentifier.rawValue)
                 }
                 destURL = parentURL.appendingPathComponent(item.filename)
                 if srcURL != destURL {
@@ -393,7 +415,11 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
             return Progress()
         }
 
-        let url = Self.providerRoot.appendingPathComponent(identifier.rawValue)
+        guard let root = Self.providerRoot else {
+            completionHandler(Self.sharedContainerUnavailable)
+            return Progress()
+        }
+        let url = root.appendingPathComponent(identifier.rawValue)
         if FileManager.default.fileExists(atPath: url.path) {
             do {
                 try FileManager.default.removeItem(at: url)
