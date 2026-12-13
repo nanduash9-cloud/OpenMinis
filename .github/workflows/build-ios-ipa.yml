@@ -2,7 +2,7 @@ name: Build Minis iOS IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ['apple-pie/minis-startup-appgroup-fallback']
     paths:
       - '.github/workflows/build-ios-ipa.yml'
 permissions:
@@ -80,9 +80,9 @@ jobs:
           shasum -a 256 Minis.ipa > Minis.ipa.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: Minis-unsigned-ipa
+          name: Minis-Build-005-unsigned-ipa
           path: |
             Minis.ipa
             Minis.ipa.sha256
-          retention-days: 3
+          retention-days: 1
           if-no-files-found: error
