@@ -50,6 +50,24 @@ jobs:
           ./deps/build_ish.sh
           ./deps/prepare_alpine_rootfs.sh
           ./deps/build_rclone_ios.sh
+      - name: Apply older SDK compatibility fallbacks
+        run: |
+          if [[ "$(xcrun --sdk iphoneos --show-sdk-version)" == 27.* ]]; then exit 0; fi
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("src/ios/Views")
+          def edit(name, ranges):
+              p = next(root.rglob(name))
+              lines = p.read_text().splitlines(keepends=True)
+              for a,b,replacement in sorted(ranges, reverse=True):
+                  lines[a-1:b] = [replacement + "\n"] if replacement else []
+              p.write_text("".join(lines))
+          edit("FloatingWindowChrome.swift", [(66,70,"        return []")])
+          edit("FoldAvoidance.swift", [(52,55,"        return .zero")])
+          edit("ToolbarVisibilityPriority.swift", [(35,39,"        self"),(20,28,"")])
+          edit("ChatToolbarHost.swift", [(1323,1328,""),(1099,1101,""),(1080,1084,""),(1057,1057,"")])
+          edit("VerticalBarProbe.swift", [(68,70,"        return false"),(52,54,""),(34,39,"")])
+          PY
       - name: Compile unsigned device app
         run: |
           set -o pipefail
