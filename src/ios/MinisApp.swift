@@ -447,7 +447,9 @@ struct MinisApp: App {
                     Self.logFPSyncTracePaths()
                     // Start watching shared/skills/memory subtrees so iSH writes
                     // and FileBrowserView mutations propagate to the Files app.
-                    AppGroupChangeWatcher.shared.start()
+                    if AppDirectories.appGroupContainer(SharedContainerStore.appGroupID) != nil {
+                        AppGroupChangeWatcher.shared.start()
+                    }
                     // Activate security scopes for user-mounted external folders
                     // (e.g. Obsidian vault in iCloud Drive). Held for app lifetime.
                     MountedFoldersManager.shared.activateAll()
@@ -821,6 +823,10 @@ struct MinisApp: App {
     }
 
     private static func registerFileProviderDomain() {
+        guard AppDirectories.appGroupContainer(SharedContainerStore.appGroupID) != nil else {
+            lifecycleLog.info("[FileProvider] unavailable without an App Group; using local app storage")
+            return
+        }
         logAppUpdateMarkerForFPTrace()
 
         // [T-ios-fp-mac-bootcrash] Circuit breaker, NOT a blanket disable.
@@ -1034,6 +1040,7 @@ struct MinisApp: App {
     }
 
     private static func signalFileProvider() {
+        guard AppDirectories.appGroupContainer(SharedContainerStore.appGroupID) != nil else { return }
         NSFileProviderManager(for: fileProviderDomain)?.signalEnumerator(for: .rootContainer) { error in
             if let error {
                 lifecycleLog.warning("[FileProvider] signal failed: \(error.localizedDescription)")
@@ -1190,8 +1197,8 @@ struct MinisApp: App {
     /// 4. Old App Group MinisShared/ → App Group MinisFileProvider/shared/
     private static func migrateSharedDirToAppGroup() {
         let fm = FileManager.default
-        let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first!
-        let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.openminis.app")!
+        guard let container = AppDirectories.appGroupContainer(SharedContainerStore.appGroupID) else { return }
+        let library = AppDirectories.library
 
         let migrations: [(source: URL, dest: URL, label: String)] = [
             // Legacy Library/MinisChat/shared → new shared
