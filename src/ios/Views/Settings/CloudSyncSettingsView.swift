@@ -18,6 +18,16 @@ struct CloudSyncSettingsView: View {
     @State private var envVarsSize: Int64 = 0
 
     var body: some View {
+        if SyncV2Bootstrap.localRecoveryMode {
+            Text("iCloud Sync is unavailable in this local recovery build. Existing local files are not changed by this setting.")
+                .padding()
+                .navigationTitle("iCloud Sync")
+        } else {
+            cloudSettingsBody
+        }
+    }
+
+    private var cloudSettingsBody: some View {
         List {
             syncToggleSection
             if engine.isEnabled {

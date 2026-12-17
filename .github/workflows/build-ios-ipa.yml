@@ -2,7 +2,7 @@ name: Build Minis iOS IPA
 on:
   workflow_dispatch:
   push:
-    branches: ['apple-pie/minis-startup-appgroup-fallback']
+    branches: ['apple-pie/minis-build-007-local-recovery']
     paths:
       - '.github/workflows/build-ios-ipa.yml'
 permissions:
@@ -68,6 +68,22 @@ jobs:
           edit("ChatToolbarHost.swift", [(1323,1328,""),(1099,1101,""),(1080,1084,""),(1057,1057,"")])
           edit("VerticalBarProbe.swift", [(68,70,"        return false"),(52,54,""),(34,39,"")])
           PY
+      - name: Verify local recovery startup guards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('src/ios')
+          bootstrap = (root / 'Agent/Sync/V2/SyncV2Bootstrap.swift').read_text()
+          assert 'static let localRecoveryMode = true' in bootstrap
+          for sig in ['static func startIfEnabled() async {', 'static func setEnabled(_ enabled: Bool) {', 'static func applyMasterSwitch(_ on: Bool) {']:
+              assert sig + '\n        guard !localRecoveryMode else { return }' in bootstrap
+          assert 'static var isEnabled: Bool {\n        guard !localRecoveryMode else { return false }' in bootstrap
+          app = (root / 'MinisApp.swift').read_text()
+          assert 'private static func startSyncEngines() async {\n        guard !SyncV2Bootstrap.localRecoveryMode else { return }' in app
+          legacy = (root / 'Agent/Sync/CloudSyncEngine.swift').read_text()
+          assert 'func start() async {\n        guard !SyncV2Bootstrap.localRecoveryMode else { return }' in legacy
+          print('Build 007 static recovery guard checks passed')
+          PY
       - name: Compile unsigned device app
         run: |
           set -o pipefail
@@ -101,7 +117,7 @@ jobs:
           PYVERIFY
       - uses: actions/upload-artifact@v4
         with:
-          name: Minis-Build-006-unsigned-ipa
+          name: Minis-Build-007-unsigned-ipa
           path: |
             Minis.ipa
             Minis.ipa.sha256

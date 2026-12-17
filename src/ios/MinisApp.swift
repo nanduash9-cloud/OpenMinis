@@ -214,6 +214,7 @@ struct MinisApp: App {
     @available(iOS 17.0, *)
     @MainActor
     private static func startSyncEngines() async {
+        guard !SyncV2Bootstrap.localRecoveryMode else { return }
         await SyncV2Bootstrap.startIfEnabled()
         if !SyncV2Bootstrap.shouldPauseV1() {
             await CloudSyncEngine.shared.start()
@@ -671,6 +672,7 @@ struct MinisApp: App {
             // drain that competes with v2's send pipeline.
             if #available(iOS 17.0, *) {
                 Task { @MainActor in
+                    guard !SyncV2Bootstrap.localRecoveryMode else { return }
                     if SyncV2Bootstrap.shouldPauseV1() {
                         // [T-icloud-device-heartbeat] Re-announce this device on
                         // every foreground resume so peers see a fresh lastSeen.

@@ -86,7 +86,8 @@ final class ICloudBackupManager: ObservableObject {
     // MARK: - iCloud Container
 
     private var iCloudContainerURL: URL? {
-        fm.url(forUbiquityContainerIdentifier: containerID)
+        guard !SyncV2Bootstrap.localRecoveryMode else { return nil }
+        return fm.url(forUbiquityContainerIdentifier: containerID)
     }
 
     var isICloudAvailable: Bool { iCloudContainerURL != nil }

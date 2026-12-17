@@ -36,6 +36,16 @@ struct CloudSyncSettingsV2View: View {
     private static let refreshIntervalSeconds: UInt64 = 5
 
     var body: some View {
+        if SyncV2Bootstrap.localRecoveryMode {
+            Text("iCloud Sync is unavailable in this local recovery build. Existing local files are not changed by this setting.")
+                .padding()
+                .navigationTitle("iCloud Sync")
+        } else {
+            cloudSettingsBody
+        }
+    }
+
+    private var cloudSettingsBody: some View {
         Form {
             Section {
                 Toggle(isOn: Binding(

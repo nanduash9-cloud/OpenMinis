@@ -12,6 +12,9 @@ private let logger = AppLogger(category: "SyncCore")
 /// to drive sync. Once the flag flips on, v1 is paused and v2 takes over
 /// (at app start; an in-place hot-swap mid-session is not supported).
 enum SyncV2Bootstrap {
+    // Build 007 recovery: fail closed rather than construct an unentitled
+    // CloudKit container. Preserve existing preferences for future builds.
+    static let localRecoveryMode = true
 
     /// [T-ios-icloud-ckrecordid-nilname-crash] Per-step guard for the
     /// deferred startup chain. Catches Swift errors thrown from `body` and
@@ -42,6 +45,7 @@ enum SyncV2Bootstrap {
     /// Override via the `cloudSync.v2.enabled` UserDefaults key directly
     /// during development.
     static var isEnabled: Bool {
+        guard !localRecoveryMode else { return false }
         let key = "cloudSync.v2.enabled"
         // [FIX-261019-19] Before the first unlock both keys read as unset, and
         // the bootstrap below would persist "fresh install, OFF" over the
@@ -73,6 +77,7 @@ enum SyncV2Bootstrap {
     }
 
     static func setEnabled(_ enabled: Bool) {
+        guard !localRecoveryMode else { return }
         let prev = UserDefaults.standard.object(forKey: "cloudSync.v2.enabled") as? Bool ?? true
         UserDefaults.standard.set(enabled, forKey: "cloudSync.v2.enabled")
         logger.info("[SyncCore] v2 enabled flag set to \(enabled) (was \(prev))")
@@ -113,6 +118,7 @@ enum SyncV2Bootstrap {
     @available(iOS 17.0, *)
     @MainActor
     static func applyMasterSwitch(_ on: Bool) {
+        guard !localRecoveryMode else { return }
         setEnabled(on)
         guard !on, CloudSyncEngine.shared.isEnabled else { return }
         logger.info("[SyncCore] master switch off - stopping the legacy v1 engine too")
@@ -161,6 +167,7 @@ enum SyncV2Bootstrap {
     /// Idempotent — running twice is harmless.
     @MainActor
     static func startIfEnabled() async {
+        guard !localRecoveryMode else { return }
         guard isEnabled else {
             logger.debug("[SyncCore] v2 disabled (flag off) — staying on v1")
             return

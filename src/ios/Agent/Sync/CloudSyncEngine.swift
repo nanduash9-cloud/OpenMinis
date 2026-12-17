@@ -323,6 +323,7 @@ final class CloudSyncEngine: ObservableObject {
     @Published var lastSyncDate: Date?
     @Published var isEnabled: Bool {
         didSet {
+            guard !SyncV2Bootstrap.localRecoveryMode else { return }
             UserDefaults.standard.set(isEnabled, forKey: "cloudSync.enabled")
             if isEnabled {
                 // [T-icloud-zone-delete-resurrect] Turning sync back ON is an
@@ -394,7 +395,7 @@ final class CloudSyncEngine: ObservableObject {
         if maxSyncFileSize != ud.integer(forKey: "cloudSync.maxSyncFileSize") {
             maxSyncFileSize = ud.integer(forKey: "cloudSync.maxSyncFileSize")
         }
-        let enabled = ud.bool(forKey: "cloudSync.enabled")
+        let enabled = !SyncV2Bootstrap.localRecoveryMode && ud.bool(forKey: "cloudSync.enabled")
         logger.info("[CloudSync] settings read again after the unlock: enabled=\(enabled) state=\(self.stateSerialization == nil ? "none" : "loaded")")
         if isEnabled != enabled { isEnabled = enabled }
     }
@@ -463,7 +464,7 @@ final class CloudSyncEngine: ObservableObject {
         self.sessionCacheDir = library.appendingPathComponent("MinisChat/sync_etag_cache")
         self.globalEtagCacheURL = library.appendingPathComponent("MinisChat/sync_etag_global.plist")
         try? FileManager.default.createDirectory(at: sessionCacheDir, withIntermediateDirectories: true)
-        self.isEnabled = UserDefaults.standard.bool(forKey: "cloudSync.enabled")
+        self.isEnabled = !SyncV2Bootstrap.localRecoveryMode && UserDefaults.standard.bool(forKey: "cloudSync.enabled")
 
         let ud = UserDefaults.standard
         // [FIX-261019-19] Before the first unlock UserDefaults reads as empty:
@@ -580,6 +581,7 @@ final class CloudSyncEngine: ObservableObject {
     }
 
     func start() async {
+        guard !SyncV2Bootstrap.localRecoveryMode else { return }
         guard isEnabled else {
             syncStatus = .disabled
             return
@@ -844,6 +846,7 @@ final class CloudSyncEngine: ObservableObject {
     /// then re-fetch everything from iCloud and re-upload all local content.
     /// Local data (sessions, messages, skills, files) is never deleted.
     func forceFullSync() async {
+        guard !SyncV2Bootstrap.localRecoveryMode else { return }
         let prior = await ChatStore.shared.countDirtyRecords()
         logger.info("[CloudSync] forceFullSync START priorDirty total=\(prior.total) byType=\(prior.byType)")
         // Start tallying uploads by type — the .sentRecordZoneChanges delegate
@@ -979,6 +982,9 @@ final class CloudSyncEngine: ObservableObject {
     ///
     /// Guarded by two UI confirmations — see CloudSyncSettingsView.
     func deleteAllCloudData() async throws {
+        guard !SyncV2Bootstrap.localRecoveryMode else {
+            throw NSError(domain: "MinisLocalRecovery", code: 1, userInfo: [NSLocalizedDescriptionKey: "iCloud is unavailable in this recovery build."])
+        }
         logger.warning("[CloudSync] Delete iCloud Data: STARTING destructive wipe")
         syncStatus = .syncing
         // [T-icloud-zone-delete-resurrect] This flow ends by re-uploading into
@@ -1743,6 +1749,7 @@ final class CloudSyncEngine: ObservableObject {
     /// Subscribe to remote device zones so CKSyncEngine fetches their changes.
     /// Called outside delegate callbacks (e.g. from start or on foreground).
     func discoverDeviceZones() async {
+        guard !SyncV2Bootstrap.localRecoveryMode else { return }
         do {
             // Run the network call off MainActor to avoid resume-hop CPU spike.
             let ownZoneName = DeviceIdentity.zoneName
